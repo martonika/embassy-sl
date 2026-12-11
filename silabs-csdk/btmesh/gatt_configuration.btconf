@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project>
+  <gatt generic_attribute_service="true" header="gatt_db.h" name="Mesh GATT" out="gatt_db.c" prefix="gattdb_">
+    <service advertise="false" name="Generic Access" requirement="mandatory" type="primary" uuid="1800">
+      <characteristic id="device_name" name="Device Name" uuid="2A00">
+        <value length="12" type="utf-8" variable_length="false">Embassy Mesh</value>
+        <properties read="true" write="true"/>
+      </characteristic>
+      <characteristic name="Appearance" uuid="2A01">
+        <value length="2" type="hex" variable_length="false">0000</value>
+        <properties const="true" read="true"/>
+      </characteristic>
+    </service>
+    <service advertise="false" id="device_information" name="Device Information" type="primary" uuid="180A">
+      <characteristic const="true" id="manufacturer_name_string" name="Manufacturer Name String" uuid="2A29">
+        <value length="12" type="utf-8" variable_length="false">Silicon Labs</value>
+        <properties const="true" read="true"/>
+      </characteristic>
+      <characteristic const="false" id="system_id" name="System ID" uuid="2A23">
+        <value length="8" type="hex" variable_length="false"/>
+        <properties read="true"/>
+      </characteristic>
+    </service>
+  </gatt>
+</project>

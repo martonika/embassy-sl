@@ -423,6 +423,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "embassy-silabs-btmesh-empty"
+version = "0.1.0"
+dependencies = [
+ "cortex-m",
+ "cortex-m-rt",
+ "defmt",
+ "defmt-rtt",
+ "embassy-executor",
+ "embassy-silabs",
+ "embassy-time",
+ "embedded-graphics",
+ "heapless",
+ "panic-probe",
+ "silabs-bluetooth-sys",
+ "silabs-csdk",
+ "silabs-pac",
+ "silabs-rail-sys",
+]
+
+[[package]]
 name = "embassy-silabs-project"
 version = "0.1.0"
 dependencies = [

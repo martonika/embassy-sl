@@ -11,8 +11,6 @@
 #if defined(SILABS_CSDK_BTMESH)
 #include "sl_btmesh_bgapi.h"
 #include "sl_btmesh_provisionee.h"
-
-uint8_t silabs_btmesh_skip_node_init_read(void);
 #endif
 
 extern volatile uint32_t silabs_ble_step_phase;
@@ -30,9 +28,10 @@ void sl_bt_process_event(sl_bt_msg_t *evt)
 {
 #if defined(SILABS_CSDK_BTMESH)
   sl_btmesh_bgapi_listener(evt);
-  if (!silabs_btmesh_skip_node_init_read()) {
-    sl_bt_provisionee_on_event(evt);
-  }
+#if !defined(SILABS_BLE_RUST_HANDLER)
+  // The Rust application initializes the node after the BLE startup pump.
+  sl_bt_provisionee_on_event(evt);
+#endif
 #endif
   sl_bt_on_event(evt);
 }

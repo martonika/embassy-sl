@@ -4,3 +4,5 @@
 //! [`crate::ble::step`] pump as the BLE host.
 
 pub use crate::ble;
+/// Raw bindings to the public SDK `sl_btmesh_api.h` API.
+pub use silabs_btmesh_sys as raw;

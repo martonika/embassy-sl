@@ -62,9 +62,9 @@ cargo run --release
 
 BLE advertising + memory LCD on BRD4186C/BRD4187C using the SDK BLE stack with an Embassy async pump and Rust `sl_bt_on_event` handler. See [`embassy-silabs-bt-empty/README.md`](embassy-silabs-bt-empty/README.md) for build instructions per board.
 
-#### `embassy-silabs-btmesh-project`
+#### `embassy-silabs-btmesh-empty`
 
-Workspace member reserved for a Bluetooth Mesh demo (not yet present in the tree).
+Bluetooth Mesh provisionee on BRD4186C/BRD4187C. It shares the BLE event pump, adds the SDK Mesh stack, and exposes the public Mesh API as `embassy_silabs::btmesh::raw`. See [`embassy-silabs-btmesh-empty/README.md`](embassy-silabs-btmesh-empty/README.md).
 
 ### Other paths
 
@@ -83,13 +83,13 @@ Workspace member reserved for a Bluetooth Mesh demo (not yet present in the tree
 export SILABS_SDK=/path/to/simplicity-sdk
 ```
 
-From the repo root:
+From the repo root, select the firmware to build:
 
 ```bash
-cargo build --release
+cargo build --release --target thumbv8m.main-none-eabi -p embassy-silabs-btmesh-empty
 ```
 
-Or build a single crate, e.g. `cargo build -p embassy-silabs-project --release`.
+Build BLE-only and Mesh firmware in separate invocations so Cargo does not unify their SDK features.
 
 RAIL and BLE binary blobs ship under the SDK license (MSLA); this repository only contains the Rust/C glue that links them.
 

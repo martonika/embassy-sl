@@ -134,6 +134,9 @@ fn sdk_ble_sources(sdk: &Path) -> Vec<PathBuf> {
     let mut sources = vec![
         ble_ctrl.join("src/sl_btctrl_init.c"),
         ble_ctrl.join("src/sl_btctrl_init_tasklets.c"),
+        // SDK 2026.12+ defines the connection object descriptors in these sources.
+        ble_ctrl.join("generated/src/sli_ll_context_tables.c"),
+        ble_host.join("src/sli_bt_core_contexts.c"),
         ble_host.join("src/sl_bt_stack_init.c"),
         ble_host.join("src/sli_bt_hci_event_table.c"),
         ble_host.join("src/sli_bt_host_adaptation.c"),
@@ -177,10 +180,14 @@ fn sdk_btmesh_sources(sdk: &Path, out_dir: &Path) -> Vec<PathBuf> {
         nvm3.join("src/nvm3_default_common_linker.c"),
     ];
 
-    push_if_exists(&mut sources, out_dir.join("sl_btmesh_dcd.c"));
-    push_if_exists(&mut sources, out_dir.join("gatt_db.c"));
-
     sources.retain(|p| p.exists());
+    let dcd = out_dir.join("sl_btmesh_dcd.c");
+    assert!(
+        dcd.is_file(),
+        "Missing generated Mesh DCD: {}",
+        dcd.display()
+    );
+    sources.push(dcd);
     sources
 }
 
@@ -194,11 +201,24 @@ fn crypto_includes(sdk: &Path, manifest_dir: &Path) -> Vec<PathBuf> {
         mbedtls.join("library"),
         sec.join("sl_mbedtls_support/inc"),
         sec.join("sl_mbedtls_support/config"),
+        sec.join("sl_mbedtls_support/config/template"),
+        sec.join("sl_psa_driver/dispatch"),
+        sec.join("sl_psa_driver/dispatch/include"),
+        sdk.join("mbedtls/tf-psa-crypto/include"),
+        sdk.join("mbedtls/tf-psa-crypto/core"),
+        sdk.join("mbedtls/tf-psa-crypto/dispatch"),
+        sdk.join("mbedtls/tf-psa-crypto/extras"),
+        sdk.join("mbedtls/tf-psa-crypto/drivers/builtin/include"),
+        sdk.join("mbedtls/tf-psa-crypto/drivers/builtin/src"),
+        sdk.join("mbedtls/tf-psa-crypto/platform"),
+        sdk.join("mbedtls/tf-psa-crypto/utilities"),
         sec.join("sl_psa_driver/inc"),
+        sec.join("sl_psa_driver/inc_unaware"),
         sec.join("se_manager/inc"),
         sec.join("sl_protocol_crypto/src"),
         sec.join("sli_crypto/inc"),
         sec.join("sli_psec_osal/inc"),
+        sec.join("sli_psec_common/inc"),
         pc.join("security/sl_component/sl_protocol_crypto/inc"),
         pc.join("hal/inc"),
         pc.join("service/clock_manager/inc"),
@@ -272,32 +292,54 @@ fn crypto_sources(sdk: &Path) -> Vec<PathBuf> {
     ];
 
     sources.retain(|p| p.exists());
+    let tf_psa = sdk.join("mbedtls/tf-psa-crypto");
+    if tf_psa.is_dir() {
+        for dir in ["core", "drivers/builtin/src", "platform", "utilities"] {
+            let mut files: Vec<_> = std::fs::read_dir(tf_psa.join(dir))
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .filter(|path| path.extension().is_some_and(|ext| ext == "c"))
+                .collect();
+            files.sort();
+            sources.extend(files);
+        }
+        sources.push(sec.join("sl_psa_driver/dispatch/psa_crypto_driver_wrappers_no_static.c"));
+    }
     sources
 }
 
-fn generate_btmesh_dcd(sdk: &Path, manifest_dir: &Path, out_dir: &Path) {
-    let generator = sdk.join("bluetooth_mesh_middleware/script/generator/BtMeshGenerator.py");
-    let input = manifest_dir.join("btmesh/dcd_config.btmeshconf");
-    if !generator.exists() || !input.exists() {
-        println!("cargo:warning=BtMeshGenerator or dcd_config.btmeshconf not found; mesh DCD not generated");
-        return;
+fn mesh_stack(sdk: &Path) -> PathBuf {
+    let stack = sdk.join("bluetooth_mesh_stack");
+    if stack.is_dir() {
+        stack
+    } else {
+        sdk.join("bluetooth_mesh")
     }
+}
 
-    let _ = std::fs::create_dir_all(out_dir);
-    println!("cargo:rerun-if-changed={}", input.display());
+fn mesh_middleware(sdk: &Path) -> PathBuf {
+    let middleware = sdk.join("bluetooth_mesh_middleware");
+    if middleware.is_dir() {
+        middleware
+    } else {
+        sdk.join("bluetooth_mesh")
+    }
+}
+
+fn generate_btmesh_dcd(sdk: &Path, manifest_dir: &Path, out_dir: &Path) {
+    let generator = mesh_middleware(sdk).join("script/generator/BtMeshGenerator.py");
+    let input = manifest_dir.join("btmesh/dcd_config.btmeshconf");
+    for path in [&generator, &input] {
+        assert!(path.is_file(), "Missing Mesh DCD input: {}", path.display());
+        println!("cargo:rerun-if-changed={}", path.display());
+    }
     let status = Command::new("python3")
         .arg(&generator)
         .arg(&input)
         .arg(out_dir)
-        .status();
-
-    match status {
-        Ok(s) if s.success() => {}
-        Ok(s) => println!(
-            "cargo:warning=BtMeshGenerator failed with status {s}; mesh may not link"
-        ),
-        Err(err) => println!("cargo:warning=Could not run BtMeshGenerator: {err}"),
-    }
+        .status()
+        .expect("Could not run BtMeshGenerator");
+    assert!(status.success(), "BtMeshGenerator failed: {status}");
 }
 
 fn generate_gatt_db_ble(sdk: &Path, manifest_dir: &Path, out_dir: &Path) {
@@ -328,41 +370,30 @@ fn generate_gatt_db_ble(sdk: &Path, manifest_dir: &Path, out_dir: &Path) {
     }
 }
 
-fn generate_gatt_db(sdk: &Path, manifest_dir: &Path, out_dir: &Path) {
+fn generate_mesh_gatt_db(sdk: &Path, manifest_dir: &Path, out_dir: &Path) {
     let generator = sdk.join("bluetooth_bgbuild/bgbuild.py");
-    let btconf = manifest_dir.join("ble/gatt_configuration.btconf");
-    let mesh = sdk.join("bluetooth_mesh/component");
+    let btconf = manifest_dir.join("btmesh/gatt_configuration.btconf");
+    let mesh = mesh_stack(sdk).join("component");
     let inputs = [
-        btconf.clone(),
+        btconf,
         mesh.join("gatt_service_mesh_default.xml"),
         mesh.join("gatt_service_mesh_proxy.xml"),
         mesh.join("gatt_service_mesh_prov.xml"),
     ];
 
-    if !generator.exists() || !btconf.exists() {
-        println!("cargo:warning=bgbuild.py or gatt_configuration.btconf not found; GATT DB not generated");
-        return;
+    for path in std::iter::once(&generator).chain(inputs.iter()) {
+        assert!(path.is_file(), "Missing Mesh GATT input: {}", path.display());
+        println!("cargo:rerun-if-changed={}", path.display());
     }
 
-    let _ = std::fs::create_dir_all(out_dir);
-    println!("cargo:rerun-if-changed={}", btconf.display());
-    for input in &inputs[1..] {
-        println!("cargo:rerun-if-changed={}", input.display());
-    }
-
-    let mut cmd = Command::new("python3");
-    cmd.arg(&generator).arg("-o").arg(out_dir);
-    for input in &inputs {
-        if input.exists() {
-            cmd.arg(input);
-        }
-    }
-
-    match cmd.status() {
-        Ok(s) if s.success() => {}
-        Ok(s) => println!("cargo:warning=bgbuild.py failed with status {s}; BLE GATT DB not generated"),
-        Err(err) => println!("cargo:warning=Could not run bgbuild.py: {err}"),
-    }
+    let status = Command::new("python3")
+        .arg(&generator)
+        .arg("-o")
+        .arg(out_dir)
+        .args(inputs)
+        .status()
+        .expect("Could not run Mesh GATT generator");
+    assert!(status.success(), "Mesh GATT generator failed: {status}");
 }
 
 fn base_includes(sdk: &Path, manifest_dir: &Path) -> Vec<PathBuf> {
@@ -413,6 +444,7 @@ fn ble_includes(sdk: &Path) -> Vec<PathBuf> {
     vec![
         sdk.join("bluetooth_le_controller/inc"),
         sdk.join("bluetooth_le_controller/config"),
+        sdk.join("bluetooth_le_controller/generated/inc"),
         sdk.join("bluetooth_le_host/inc"),
         sdk.join("bluetooth_le_host/config"),
         // Present in older SDKs; absent in 2026.12 (apply_common_cc_flags skips missing dirs)
@@ -435,7 +467,7 @@ fn ble_includes(sdk: &Path) -> Vec<PathBuf> {
 }
 
 fn btmesh_middleware_includes(sdk: &Path) -> Vec<PathBuf> {
-    let mw = sdk.join("bluetooth_mesh_middleware/common");
+    let mw = mesh_middleware(sdk).join("common");
     let app = sdk.join("platform_core/app/common/util");
     vec![
         mw.join("btmesh_provisionee"),
@@ -445,16 +477,16 @@ fn btmesh_middleware_includes(sdk: &Path) -> Vec<PathBuf> {
 }
 
 fn btmesh_middleware_sources(sdk: &Path) -> Vec<PathBuf> {
-    vec![sdk.join(
-        "bluetooth_mesh_middleware/common/btmesh_provisionee/sl_btmesh_provisionee.c",
+    vec![mesh_middleware(sdk).join(
+        "common/btmesh_provisionee/sl_btmesh_provisionee.c",
     )]
 }
 
 fn btmesh_includes(sdk: &Path, out_dir: &Path) -> Vec<PathBuf> {
     let pc = sdk.join("platform_core/platform");
     vec![
-        sdk.join("bluetooth_mesh/inc"),
-        sdk.join("bluetooth_mesh/config"),
+        mesh_stack(sdk).join("inc"),
+        mesh_stack(sdk).join("config"),
         pc.join("emdrv/common/inc"),
         pc.join("emdrv/nvm3/inc"),
         pc.join("emdrv/nvm3/config"),
@@ -480,12 +512,11 @@ fn main() {
     println!("cargo:rerun-if-changed=ble/");
     println!("cargo:rerun-if-changed=btmesh/");
 
-    if ble {
-        generate_gatt_db_ble(&sdk, &manifest_dir, &out_dir);
-    }
     if btmesh {
         generate_btmesh_dcd(&sdk, &manifest_dir, &out_dir);
-        generate_gatt_db(&sdk, &manifest_dir, &out_dir);
+        generate_mesh_gatt_db(&sdk, &manifest_dir, &out_dir);
+    } else if ble {
+        generate_gatt_db_ble(&sdk, &manifest_dir, &out_dir);
     }
 
     let mut includes = base_includes(&sdk, &manifest_dir);
@@ -517,8 +548,12 @@ fn main() {
     }
     if btmesh {
         build.define("SILABS_CSDK_BTMESH", None);
-        build.define("MBEDTLS_CONFIG_FILE", "<sl_mbedtls_config.h>");
-        build.define("MBEDTLS_PSA_CRYPTO_CONFIG_FILE", "<psa_crypto_config.h>");
+        if sdk.join("mbedtls/tf-psa-crypto").is_dir() {
+            build.define("TF_PSA_CRYPTO_CONFIG_FILE", "<template/psa_crypto_config.h>");
+        } else {
+            build.define("MBEDTLS_CONFIG_FILE", "<sl_mbedtls_config.h>");
+            build.define("MBEDTLS_PSA_CRYPTO_CONFIG_FILE", "<psa_crypto_config.h>");
+        }
     }
 
     build.file(manifest_dir.join("src/silabs_bgapi_debug.c"));
@@ -555,10 +590,10 @@ fn main() {
             build.file(manifest_dir.join("src/silabs_btctrl_init_wrap.c"));
             build.file(manifest_dir.join("src/silabs_ll_raise_wrap.c"));
             build.file(manifest_dir.join("src/silabs_rail_ble_phy_force.c"));
-            build.file(manifest_dir.join("src/psa_crypto_stub.c"));
-            build.file(manifest_dir.join("src/ble_crypto_stub.c"));
         } else if !btmesh {
             build.file(manifest_dir.join("src/silabs_ble_adv_handler.c"));
+        }
+        if !btmesh {
             build.file(manifest_dir.join("src/psa_crypto_stub.c"));
             build.file(manifest_dir.join("src/ble_crypto_stub.c"));
         }
@@ -586,8 +621,6 @@ fn main() {
     }
     if btmesh {
         build.file(manifest_dir.join("src/sl_btmesh.c"));
-        build.file(manifest_dir.join("src/silabs_btmesh_node_init.c"));
-        build.file(manifest_dir.join("src/silabs_btmesh_cmd_node_init.c"));
         build.file(manifest_dir.join("src/silabs_btmesh_factory_reset.c"));
         build.file(manifest_dir.join("src/crypto_platform_init.c"));
         for src in btmesh_middleware_sources(&sdk) {

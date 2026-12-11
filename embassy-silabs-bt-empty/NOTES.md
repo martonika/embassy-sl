@@ -75,7 +75,6 @@ Required `--wrap` flags (see `build.rs`):
 --wrap=ubt_run
 --wrap=hci_le_set_extended_advertising_enable
 --wrap=hci_le_set_extended_advertising_parameters
---wrap=hci_le_set_extended_advertising_data
 --wrap=usch_ScheduleProcess
 --wrap=sl_btctrl_raise_events
 --wrap=bg_message_queue_wait_time
@@ -90,7 +89,7 @@ Plus `-uMODEM`, `-uMODEM_IRQHandler`, etc. to force-link RAIL radio IRQ handlers
 
 ### HCI extended advertising wraps
 
-Prebuilt `libble_host.a` (LTO) can skip `ll_hciCall` between HCI init and response. The wraps in `silabs_ble_hci_usch.c` re-drive controller HCI for enable, parameters, and advertising data.
+The wraps in `silabs_ble_hci_usch.c` re-drive controller HCI for enable and parameters. Advertising and scan-response data use the SDK implementation: the current host passes a buffer chain, not the length and pointer expected by the former data wrapper.
 
 ### `ubt_run` wrap
 

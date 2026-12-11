@@ -82,6 +82,7 @@ void silabs_ble_platform_init_step(uint32_t step)
     case 11:
       silabs_ble_init_stage = 11;
       (void)silabs_bt_stack_functional_init();
+      sl_btctrl_init_tasklets();
       break;
     case 12:
       silabs_ble_init_stage = 12;

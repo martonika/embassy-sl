@@ -14,7 +14,6 @@ uint8_t silabs_bgapi_system_boot_seen(void);
 uint32_t silabs_bgapi_post_init_pump_steps(void);
 uint32_t silabs_bgapi_bt_start_status(void);
 uint32_t silabs_bgapi_mesh_init_classes_status(void);
-uint32_t silabs_bgapi_mesh_node_init_status(void);
 uint32_t silabs_bgapi_ble_adv_setup_status(void);
 uint32_t silabs_bgapi_ble_identity_status(void);
 uint8_t silabs_bgapi_ble_system_boot_handler_done(void);
@@ -31,7 +30,6 @@ void silabs_bgapi_note_bt_step(void);
 void silabs_ble_force_shm_link(void);
 void silabs_bgapi_note_bt_start_status(sl_status_t status);
 void silabs_bgapi_note_mesh_init_classes_status(sl_status_t status);
-void silabs_bgapi_note_mesh_node_init_status(sl_status_t status);
 void silabs_bgapi_note_ble_identity_address(const uint8_t address[6], uint8_t addr_type);
 void silabs_bgapi_note_ble_on_air_adv_address(const uint8_t address[6], uint8_t addr_type);
 void silabs_bgapi_note_ble_scan_request(void);
@@ -42,7 +40,5 @@ void silabs_bgapi_note_ble_identity_status(sl_status_t status);
 void silabs_bgapi_note_ble_adv_setup_status(uint32_t status);
 void silabs_bgapi_note_ble_system_boot_handler_done(uint8_t done);
 void silabs_bgapi_note_ble_on_event_called(void);
-
-sl_status_t silabs_btmesh_deferred_node_init(void);
 
 #endif

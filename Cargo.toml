@@ -9,6 +9,7 @@ members = [
     "embassy-silabs",
     "embassy-silabs-project",
     "embassy-silabs-bt-empty",
+    "embassy-silabs-btmesh-empty",
 ]
 
 [workspace.package]

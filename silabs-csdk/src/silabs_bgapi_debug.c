@@ -7,10 +7,6 @@
 #include "sl_bt_api.h"
 #include "sl_status.h"
 
-#if defined(SILABS_CSDK_BTMESH)
-#include "sl_btmesh_api.h"
-#endif
-
 static volatile uint32_t bgapi_bt_step_count;
 static volatile uint32_t bgapi_bt_event_count;
 static volatile uint32_t bgapi_bt_last_event_id;
@@ -18,7 +14,6 @@ static volatile uint8_t bgapi_system_boot_seen;
 static volatile uint32_t bgapi_post_init_pump_steps;
 static volatile uint32_t bgapi_bt_start_status;
 static volatile uint32_t bgapi_mesh_init_classes_status;
-static volatile uint32_t bgapi_mesh_node_init_status;
 static volatile uint8_t bgapi_ble_identity_addr[6];
 static volatile uint8_t bgapi_ble_identity_addr_type;
 static volatile uint8_t bgapi_ble_on_air_adv_addr[6];
@@ -72,11 +67,6 @@ uint32_t silabs_bgapi_bt_start_status(void)
 uint32_t silabs_bgapi_mesh_init_classes_status(void)
 {
   return bgapi_mesh_init_classes_status;
-}
-
-uint32_t silabs_bgapi_mesh_node_init_status(void)
-{
-  return bgapi_mesh_node_init_status;
 }
 
 uint32_t silabs_bgapi_ble_adv_setup_status(void)
@@ -195,20 +185,6 @@ void silabs_bgapi_note_mesh_init_classes_status(sl_status_t status)
   bgapi_mesh_init_classes_status = (uint32_t)status;
 }
 
-void silabs_bgapi_note_mesh_node_init_status(sl_status_t status)
-{
-  bgapi_mesh_node_init_status = (uint32_t)status;
-}
-
-#if defined(SILABS_CSDK_BTMESH)
-sl_status_t silabs_btmesh_deferred_node_init(void)
-{
-  sl_status_t status = sl_btmesh_node_init();
-  silabs_bgapi_note_mesh_node_init_status(status);
-  return status;
-}
-#endif
-
 void silabs_bgapi_note_bt_event(uint32_t event_id)
 {
   bgapi_bt_event_count++;
@@ -257,6 +233,11 @@ void silabs_ble_post_stack_init_pump_finish(void)
   silabs_ble_set_skip_post_adv_pump(1u);
   silabs_ble_step_phase_write(48u);
   silabs_ble_finish_pending_adv_start();
+#if defined(SILABS_CSDK_BTMESH) && defined(SILABS_BLE_RUST_HANDLER)
+  // Mesh can be the first advertiser; do not rely on BLE app advertising
+  // to enable the radio IRQs.
+  silabs_ble_ensure_radio_irqs_enabled();
+#endif
   silabs_ble_set_skip_post_adv_pump(0u);
   silabs_ble_step_phase_write(49u);
 }

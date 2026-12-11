@@ -1,12 +1,7 @@
 #include "silabs_bgapi_debug.h"
 #include "sl_btmesh.h"
-#include "sl_btmesh_memory_config.h"
-#include "sl_component_catalog.h"
 #include "sl_btmesh_provisionee.h"
 #include "sl_status.h"
-
-extern const mesh_memory_config_t __mesh_memory_config;
-sl_status_t mesh_memory_config_init(const mesh_memory_config_t *config);
 
 static const struct sli_bgapi_class *const btmesh_class_table[] = {
   SL_BTMESH_BGAPI_CLASS(health_server),
@@ -16,13 +11,13 @@ static const struct sli_bgapi_class *const btmesh_class_table[] = {
   NULL
 };
 
+// SDK component hook used by generated SoC projects to link the legacy bearer.
 void mesh_advertiser_legacy(void);
 
 void sl_btmesh_init(void)
 {
   sl_status_t status = sl_btmesh_init_classes(btmesh_class_table);
   silabs_bgapi_note_mesh_init_classes_status(status);
-  (void)mesh_memory_config_init(&__mesh_memory_config);
   mesh_advertiser_legacy();
 }
 

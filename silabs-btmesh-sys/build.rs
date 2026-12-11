@@ -12,12 +12,12 @@ fn link_lib(search: &Path, name: &str) {
         println!("cargo:rustc-link-search=native={}", search.display());
         println!("cargo:rustc-link-lib=static={name}");
     } else {
-        println!("cargo:warning=Mesh library lib{name}.a not found in {}", search.display());
+        panic!("Mesh library lib{name}.a not found in {}", search.display());
     }
 }
 
-fn link_mesh_libraries(sdk: &Path) {
-    let mesh = sdk.join("bluetooth_mesh/build/gcc/cortex-m33");
+fn link_mesh_libraries(stack: &Path) {
+    let mesh = stack.join("build/gcc/cortex-m33");
     let mesh_libs: [(&str, &str); 8] = [
         ("ble_mesh/release", "btmesh_core"),
         ("ble_mesh/release", "btmesh_crypto_common_cache"),
@@ -43,22 +43,28 @@ fn main() {
     let target = env::var("TARGET").unwrap();
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let sdk = sdk_path();
+    let mut stack = sdk.join("bluetooth_mesh_stack");
+    if !stack.is_dir() {
+        stack = sdk.join("bluetooth_mesh");
+    }
     let out_path = PathBuf::from(env::var("OUT_DIR").unwrap());
 
     println!("cargo:rerun-if-env-changed=SILABS_SDK");
     println!("cargo:rerun-if-changed=build.rs");
 
-    if target.starts_with("thumbv") && env::var("CARGO_FEATURE_BTMESH").is_ok() {
-        link_mesh_libraries(&sdk);
+    let btmesh = env::var("CARGO_FEATURE_BTMESH").is_ok();
+    if target.starts_with("thumbv") && btmesh {
+        link_mesh_libraries(&stack);
     }
 
-    let header_path = sdk.join("bluetooth_mesh/inc/sl_btmesh_api.h");
+    let header_path = stack.join("inc/sl_btmesh_api.h");
     if header_path.exists() {
         let pc = sdk.join("platform_core/platform");
-        let clang_args = vec![
+        let mut clang_args = vec![
             format!("-I{}", manifest_dir.join("include").display()),
-            format!("-I{}", sdk.join("bluetooth_mesh/inc").display()),
-            format!("-I{}", sdk.join("bluetooth_mesh/config").display()),
+            format!("-I{}", stack.join("inc").display()),
+            format!("-I{}", stack.join("config").display()),
+            format!("-I{}", sdk.join("bluetooth_common/inc").display()),
             format!(
                 "-I{}",
                 sdk.join("bluetooth_le_host/inc").display()
@@ -83,10 +89,14 @@ fn main() {
             "-DSL_COMPONENT_CATALOG_PRESENT".to_string(),
             "-D__GNUC__".to_string(),
         ];
+        if target.starts_with("thumbv") {
+            clang_args.extend(["--target=arm-none-eabi".to_string(), "-mcpu=cortex-m33".to_string()]);
+        }
 
         let bindings = bindgen::Builder::default()
             .header(header_path.to_str().unwrap())
             .clang_args(&clang_args)
+            .rust_edition(bindgen::RustEdition::Edition2024)
             .use_core()
             .ctypes_prefix("cty")
             .layout_tests(false)
@@ -100,14 +110,13 @@ fn main() {
         bindings
             .write_to_file(out_path.join("bindings.rs"))
             .expect("Couldn't write bindings");
+    } else if btmesh {
+        panic!("Mesh API header not found: {}", header_path.display());
     } else {
         std::fs::write(
             out_path.join("bindings.rs"),
             "// Mesh bindings not generated (SDK headers not found)\n",
         )
         .expect("Couldn't write placeholder bindings");
-        println!(
-            "cargo:warning=Mesh headers not found. Set SILABS_SDK to your Simplicity SDK install."
-        );
     }
 }
