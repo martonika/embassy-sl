@@ -326,9 +326,13 @@ fn mesh_middleware(sdk: &Path) -> PathBuf {
     }
 }
 
-fn generate_btmesh_dcd(sdk: &Path, manifest_dir: &Path, out_dir: &Path) {
+fn generate_btmesh_dcd(sdk: &Path, manifest_dir: &Path, out_dir: &Path, onoff: bool) {
     let generator = mesh_middleware(sdk).join("script/generator/BtMeshGenerator.py");
-    let input = manifest_dir.join("btmesh/dcd_config.btmeshconf");
+    let input = manifest_dir.join(if onoff {
+        "../embassy-silabs-btmesh-onoff/config/btmeshconf/dcd_config.btmeshconf"
+    } else {
+        "btmesh/dcd_config.btmeshconf"
+    });
     for path in [&generator, &input] {
         assert!(path.is_file(), "Missing Mesh DCD input: {}", path.display());
         println!("cargo:rerun-if-changed={}", path.display());
@@ -502,6 +506,7 @@ fn main() {
     let ble = env::var("CARGO_FEATURE_BLE").is_ok();
     let ble_rust_handler = env::var("CARGO_FEATURE_BLE_RUST_HANDLER").is_ok();
     let btmesh = env::var("CARGO_FEATURE_BTMESH").is_ok();
+    let btmesh_onoff = env::var_os("CARGO_FEATURE_BTMESH_ONOFF").is_some();
     let btmesh_c_handlers = env::var("CARGO_FEATURE_BTMESH_C_HANDLERS").is_ok();
 
     println!("cargo:rerun-if-env-changed=SILABS_SDK");
@@ -513,7 +518,7 @@ fn main() {
     println!("cargo:rerun-if-changed=btmesh/");
 
     if btmesh {
-        generate_btmesh_dcd(&sdk, &manifest_dir, &out_dir);
+        generate_btmesh_dcd(&sdk, &manifest_dir, &out_dir, btmesh_onoff);
         generate_mesh_gatt_db(&sdk, &manifest_dir, &out_dir);
     } else if ble {
         generate_gatt_db_ble(&sdk, &manifest_dir, &out_dir);
@@ -548,6 +553,9 @@ fn main() {
     }
     if btmesh {
         build.define("SILABS_CSDK_BTMESH", None);
+        if btmesh_onoff {
+            build.define("SILABS_CSDK_BTMESH_ONOFF", None);
+        }
         if sdk.join("mbedtls/tf-psa-crypto").is_dir() {
             build.define("TF_PSA_CRYPTO_CONFIG_FILE", "<template/psa_crypto_config.h>");
         } else {

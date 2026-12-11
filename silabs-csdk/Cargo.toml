@@ -13,6 +13,7 @@ ble = []
 ## Application provides sl_bt_on_event + deferred adv start in Rust.
 ble-rust-handler = ["ble"]
 btmesh = ["ble"]
+btmesh-onoff = ["btmesh"]
 btmesh-c-handlers = ["btmesh"]
 
 [build-dependencies]

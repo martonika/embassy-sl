@@ -10,11 +10,8 @@ members = [
     "embassy-silabs-project",
     "embassy-silabs-bt-empty",
     "embassy-silabs-btmesh-empty",
+    "embassy-silabs-btmesh-onoff",
 ]
-
-[workspace.package]
-edition = "2024"
-license = "MIT OR Apache-2.0"
 
 [profile.release]
 debug = 2

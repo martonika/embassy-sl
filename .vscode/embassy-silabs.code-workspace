@@ -14,6 +14,9 @@
     },
     {
       "path": "../embassy-silabs-btmesh-empty"
+    },
+    {
+      "path": "../embassy-silabs-btmesh-onoff"
     }
   ],
   "settings": {
@@ -25,7 +28,8 @@
     "../embassy-silabs-boards/Cargo.toml",
     "../silabs-pac/Cargo.toml",
     "../embassy-silabs-project/Cargo.toml",
-    "../embassy-silabs-btmesh-empty/Cargo.toml"
+    "../embassy-silabs-btmesh-empty/Cargo.toml",
+    "../embassy-silabs-btmesh-onoff/Cargo.toml"
   ]
   }
 }

@@ -97,6 +97,7 @@ fn main() {
             .header(header_path.to_str().unwrap())
             .clang_args(&clang_args)
             .rust_edition(bindgen::RustEdition::Edition2024)
+            .wrap_unsafe_ops(true)
             .use_core()
             .ctypes_prefix("cty")
             .layout_tests(false)

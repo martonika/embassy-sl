@@ -66,6 +66,10 @@ BLE advertising + memory LCD on BRD4186C/BRD4187C using the SDK BLE stack with a
 
 Bluetooth Mesh provisionee on BRD4186C/BRD4187C. It shares the BLE event pump, adds the SDK Mesh stack, and exposes the public Mesh API as `embassy_silabs::btmesh::raw`. See [`embassy-silabs-btmesh-empty/README.md`](embassy-silabs-btmesh-empty/README.md).
 
+#### `embassy-silabs-btmesh-onoff`
+
+Generic OnOff Server and Client on BRD4186C/BRD4187C. The buttons publish ON/OFF and incoming messages drive LED1. See the [OnOff example](embassy-silabs-btmesh-onoff/README.md) for publication and AppKey setup.
+
 ### Other paths
 
 | Path | Purpose |
@@ -89,7 +93,7 @@ From the repo root, select the firmware to build:
 cargo build --release --target thumbv8m.main-none-eabi -p embassy-silabs-btmesh-empty
 ```
 
-Build BLE-only and Mesh firmware in separate invocations so Cargo does not unify their SDK features.
+Build each BLE or Mesh firmware in a separate invocation so Cargo does not unify their SDK features or Mesh compositions.
 
 RAIL and BLE binary blobs ship under the SDK license (MSLA); this repository only contains the Rust/C glue that links them.
 

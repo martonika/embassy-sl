@@ -8,6 +8,10 @@ static const struct sli_bgapi_class *const btmesh_class_table[] = {
   SL_BTMESH_BGAPI_CLASS(proxy),
   SL_BTMESH_BGAPI_CLASS(proxy_server),
   SL_BTMESH_BGAPI_CLASS(node),
+#if defined(SILABS_CSDK_BTMESH_ONOFF)
+  SL_BTMESH_BGAPI_CLASS(generic_client),
+  SL_BTMESH_BGAPI_CLASS(generic_server),
+#endif
   NULL
 };
 

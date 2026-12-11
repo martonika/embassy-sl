@@ -8,9 +8,6 @@ categories = ["embedded", "hardware-support", "no-std"]
 
 [dependencies]
 cty = "0.2"
-silabs-bluetooth-sys = { path = "../silabs-bluetooth-sys", default-features = false, features = [
-    "ble",
-] }
 
 [build-dependencies]
 bindgen = "0.72.1"
